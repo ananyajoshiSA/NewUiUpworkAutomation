@@ -17,10 +17,12 @@ evidence IDs, and raw error text are hidden unless ``SHOW_DEBUG_PANEL=true``.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from app.config import get_settings
 from app.services import llm_client
@@ -40,22 +42,6 @@ _VERDICT_CHIP = {
     "Strongly Proceed": "ready",
     "Proceed": "info",
     "Proceed with Caution": "neutral",
-    "Do Not Proceed": "missing",
-}
-
-
-# Deterministic beginner-checklist verdict → coloured pill. This is the ONLY
-# verdict normal users see; it is computed strictly from the checklist in
-# app.services.beginner_evaluator (payment / proposals / posted age /
-# experience), never from a numeric score.
-_BEGINNER_VERDICT_EMOJI = {
-    "Apply Confidently": "🟢",
-    "Proceed With Caution": "🟡",
-    "Do Not Proceed": "🔴",
-}
-_BEGINNER_VERDICT_CHIP = {
-    "Apply Confidently": "ready",
-    "Proceed With Caution": "neutral",
     "Do Not Proceed": "missing",
 }
 
@@ -253,30 +239,54 @@ def _render_verdict_chip(verdict: str) -> None:
     st.markdown(theme.status_chip(verdict, kind), unsafe_allow_html=True)
 
 
-def _render_verdict_card(beginner_eval: dict | None) -> None:
-    """Primary, beginner-safe verdict card — pill + short plain reasons.
+def _render_verdict_hero(beginner_eval: dict | None, score_result) -> None:
+    """The dramatic dark verdict hero — verdict label, animated score ring, reasons.
 
-    The verdict and reasons come straight from the deterministic checklist
-    (``beginner_evaluation``). No numeric score, progress bar, confidence
-    badge, or sub-scores are ever shown here.
+    The verdict label, hue and reasons come from the deterministic beginner
+    checklist (``beginner_evaluation``); the score ring fills to the real
+    fit score (``score_result.total``) and shows its confidence tier. Rendered
+    in an isolated ``components.html`` iframe so the ring/count-up motion runs.
     """
     be = beginner_eval or {}
-    result = be.get("result") or "—"
-    reasons = [_plainify(r) for r in (be.get("reasons") or [])][:3]
-    emoji = _BEGINNER_VERDICT_EMOJI.get(result, "")
-    kind = _BEGINNER_VERDICT_CHIP.get(result, "neutral")
-    with st.container(border=True):
-        theme.section_label("Verdict")
-        st.markdown(
-            theme.status_chip(f"{emoji} {result}".strip(), kind),
-            unsafe_allow_html=True,
-        )
-        for reason in reasons:
-            st.write(f"- {reason}")
+    verdict = be.get("result") or "Proceed With Caution"
+    reasons = [html.escape(_plainify(r)) for r in (be.get("reasons") or [])][:2]
+    total = int(getattr(score_result, "total", 0) or 0)
+    confidence = getattr(score_result, "confidence", "MEDIUM")
+    html_doc = theme.verdict_hero_html(
+        verdict=html.escape(verdict),
+        score=total,
+        confidence=confidence,
+        reasons=reasons,
+    )
+    components.html(html_doc, height=238, scrolling=False)
+
+
+def _point_list_html(items: list[str], *, glow_var: str, hue_var: str, sign: str) -> str:
+    """Build the strengths/concerns item list (tinted icon tile + text)."""
+    rows = "".join(
+        f'<div style="display:flex;align-items:flex-start;gap:11px">'
+        f'<div style="width:22px;height:22px;border-radius:7px;flex-shrink:0;margin-top:1px;'
+        f'display:grid;place-items:center;background:rgba(var({glow_var}),.13);color:var({hue_var})">'
+        f"{theme.icon(sign, size=13, stroke=2.2)}</div>"
+        f'<span style="font-size:14px;line-height:1.5;color:var(--ink-2)">{html.escape(item)}</span>'
+        f"</div>"
+        for item in items
+    )
+    return f'<div style="display:flex;flex-direction:column;gap:13px">{rows}</div>'
+
+
+def _card_html(label_icon: str, label: str, body: str) -> str:
+    """A surface card with a mono section label and arbitrary body HTML."""
+    return (
+        '<div style="background:var(--surface);border:1px solid var(--line);'
+        'border-radius:16px;padding:22px;box-shadow:var(--shadow-sm)">'
+        f'<div class="ups-section">{theme.icon(label_icon, size=14)}<span>{label}</span></div>'
+        f"{body}</div>"
+    )
 
 
 def _render_strengths_concerns(recommendation: dict) -> None:
-    """Key strengths / concerns cards, with raw field names reworded."""
+    """Key strengths / concerns — two equal cards with tinted icon tiles."""
     strengths = [
         _plainify(s)
         for s in (
@@ -298,29 +308,29 @@ def _render_strengths_concerns(recommendation: dict) -> None:
         if len(concerns) >= 2:
             break
 
-    col_s, col_c = st.columns(2)
-    with col_s:
-        with st.container(border=True):
-            theme.section_label("Key strengths")
-            if strengths:
-                for item in strengths:
-                    st.write(f"- {item}")
-            else:
-                st.caption("No standout strengths detected.")
-    with col_c:
-        with st.container(border=True):
-            theme.section_label("Concerns")
-            if concerns:
-                for item in concerns:
-                    st.write(f"- {item}")
-            else:
-                st.caption("No major concerns detected.")
+    strengths_body = (
+        _point_list_html(strengths, glow_var="--ok-glow", hue_var="--ok", sign="check")
+        if strengths
+        else '<span style="font-size:13.5px;color:var(--faint)">No standout strengths detected.</span>'
+    )
+    concerns_body = (
+        _point_list_html(concerns, glow_var="--warn-glow", hue_var="--warn", sign="alert")
+        if concerns
+        else '<span style="font-size:13.5px;color:var(--faint)">No major concerns detected.</span>'
+    )
+    st.markdown(
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px">'
+        + _card_html("check", "Key strengths", strengths_body)
+        + _card_html("alert", "Concerns", concerns_body)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def _render_heads_up(
     missing_labels: list[str], beginner_eval: dict | None, dossier_strength: int
 ) -> None:
-    """"Heads up" card naming the SPECIFIC missing job details as short bullets.
+    """"Heads up" card naming the SPECIFIC missing job details as warn chips.
 
     ``missing_labels`` is the precomputed (LLM-phrased, deterministic
     fallback) list of 2-4 word plain-English labels for the fields that are
@@ -331,18 +341,52 @@ def _render_heads_up(
     beginner_note = (beginner_eval or {}).get("missing_info_note")
     if not (missing_labels or beginner_note or dossier_strength < 40):
         return
-    with st.container(border=True):
-        theme.section_label("Heads up")
-        if missing_labels:
-            st.write("Some details weren't visible, so this is less certain:")
-            for label in missing_labels:
-                st.write(f"- {label}")
-        if beginner_note:
-            st.warning(_plainify(beginner_note))
-        if dossier_strength < 40:
-            st.warning(
-                "Your dossier is light, so the verdict is one tier more cautious."
-            )
+    if missing_labels:
+        chips = "".join(theme.chip(html.escape(lbl), "warn") for lbl in missing_labels)
+        st.markdown(
+            '<div style="background:var(--surface-2);border:1px dashed var(--line);'
+            'border-radius:16px;padding:22px;margin-bottom:18px">'
+            '<div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap">'
+            '<div style="display:flex;align-items:center;gap:8px;color:var(--warn)">'
+            f'{theme.icon("eye", size=17)}'
+            '<span style="font-weight:650;font-size:14px;color:var(--ink-2)">'
+            "Heads up — not visible in the screenshot:</span></div>"
+            f"{chips}</div>"
+            '<div style="font-size:13px;color:var(--muted);margin-top:11px;line-height:1.5">'
+            "These weren't in the post, so the verdict is held one tier more cautious. "
+            "Ask about them in your proposal.</div></div>",
+            unsafe_allow_html=True,
+        )
+    if beginner_note:
+        st.warning(_plainify(beginner_note))
+    if dossier_strength < 40:
+        st.warning(
+            "Your dossier is light, so the verdict is one tier more cautious."
+        )
+
+
+def _render_best_angle(recommendation: dict) -> None:
+    """Accent-soft strip surfacing the recommended proposal angle, if present."""
+    angle = (
+        recommendation.get("best_proposal_angle")
+        or recommendation.get("proposal_angle")
+        or ""
+    ).strip()
+    if not angle:
+        return
+    st.markdown(
+        '<div style="display:flex;gap:14px;padding:18px 20px;border-radius:16px;'
+        'margin-bottom:18px;background:var(--accent-soft);border:1px solid var(--accent-line)">'
+        '<div style="width:38px;height:38px;border-radius:11px;background:var(--surface);'
+        'display:grid;place-items:center;color:var(--accent);flex-shrink:0;box-shadow:var(--shadow-sm)">'
+        f'{theme.icon("target", size=19)}</div><div>'
+        '<div style="font-family:var(--font-mono);font-size:11px;font-weight:600;'
+        'letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:5px">'
+        "Best proposal angle</div>"
+        f'<div style="font-size:14.5px;color:var(--ink-2);line-height:1.55">{html.escape(_plainify(angle))}</div>'
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def _render_reasoning(why: str) -> None:
@@ -453,13 +497,16 @@ def render() -> None:
     fingerprint = job_fingerprint(confirmed_job)
     st.session_state.current_job_fingerprint = fingerprint
 
-    st.subheader("Analysis")
-    header_left, header_right = st.columns([3, 1])
-    with header_left:
-        st.write("Here's how this opportunity fits your evidence.")
+    theme.screen_header(
+        "Step 04 · Analysis",
+        "Should you apply?",
+        "A grounded read of this opportunity against your evidence — "
+        "before you spend a single connect.",
+    )
+    _, header_right = st.columns([3, 1])
     with header_right:
         rerun_clicked = st.button(
-            "Re-run Analysis",
+            "↻ Re-run",
             key="rerun_analysis_btn",
             help="Run matching, scoring, and the recommendation again for this opportunity.",
             use_container_width=True,
@@ -515,17 +562,17 @@ def render() -> None:
 
     beginner_eval = (match_data or {}).get("beginner_evaluation")
 
-    # ---- Primary verdict (deterministic beginner checklist) -----------
-    # Normal users see ONLY this verdict + plain reasons, then the strengths /
-    # concerns / heads-up cards. No fit score, progress bar, confidence badge,
-    # or sub-scores ever appear in the normal UI.
-    _render_verdict_card(beginner_eval)
+    # ---- Verdict hero (beginner-checklist verdict + animated score ring) ---
+    _render_verdict_hero(beginner_eval, score_result)
 
     # ---- Strengths & concerns ----------------------------------------
     _render_strengths_concerns(recommendation)
 
     # ---- Missing information -----------------------------------------
     _render_heads_up(heads_up_labels, beginner_eval, dossier_strength)
+
+    # ---- Best proposal angle -----------------------------------------
+    _render_best_angle(recommendation)
 
     # ---- Developer-only detail (scores, LLM verdict, fingerprints) ----
     if show_debug:

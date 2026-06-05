@@ -215,7 +215,9 @@ def test_setup_screen_clean(fake, monkeypatch):
     setup_screen.render()
     joined = "\n".join(fake.texts)
 
-    assert "Configure AI Service" in joined
+    # Provider is chosen via the tile picker; the configure card names it.
+    assert "Choose a provider" in joined
+    assert "Configure Anthropic" in joined
     assert "Save Configuration" in joined
     assert setup_screen.MINIMAL_DATA_NOTICE in joined
 
@@ -342,6 +344,17 @@ def test_analysis_screen_clean(fake, monkeypatch):
         },
     )
 
+    # The verdict hero is rendered in an isolated components.html iframe; capture
+    # its markup so we can assert on what it shows (and that it stays clean too).
+    hero_html: list[str] = []
+
+    class _FakeComponents:
+        @staticmethod
+        def html(doc, **kw):
+            hero_html.append(doc)
+
+    monkeypatch.setattr(analysis_screen, "components", _FakeComponents)
+
     fake.session_state["fields_confirmed"] = True
     fake.session_state["confirmed_job_fields"] = _extracted_fields()
     fake.session_state["evidence_index"] = ["proof"]
@@ -349,16 +362,21 @@ def test_analysis_screen_clean(fake, monkeypatch):
 
     _assert_clean(fake)
     joined = "\n".join(fake.texts)
-    # The verdict shown is the deterministic beginner-checklist result, not a
-    # numeric score or the LLM verdict (which is debug-only now).
-    assert "Verdict" in joined
-    assert "Proceed With Caution" in joined
-    # No numeric fit score / scoring UI in normal mode.
+    hero = "\n".join(hero_html)
+    # Neither the page copy nor the verdict hero may leak technical jargon.
+    for term in FORBIDDEN_WHEN_DEBUG_OFF:
+        assert term not in hero.lower(), f"hero leaked technical term: {term!r}"
+    # The verdict hero shows the deterministic beginner-checklist verdict plus
+    # the animated score ring (full-design-fidelity: the fit score is shown).
+    assert "Verdict" in hero
+    assert "Proceed With Caution" in hero
+    assert "/ 100 FIT" in hero
+    assert "72" in hero
+    # The detailed "Fit score" breakdown card stays debug-only.
     assert "Fit score" not in joined
-    assert "/ 100" not in joined
-    # The Heads up card names the missing details as short bullets, never as
+    # The Heads up card names the missing details as short chips, never as
     # raw flag tokens.
-    assert "Some details weren't visible" in joined
+    assert "not visible in the screenshot" in joined
     assert "Budget / rate" in joined
     assert "client_need" not in joined
     assert "budget_or_rate" not in joined

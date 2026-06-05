@@ -120,6 +120,50 @@ def _safe_message(status: str) -> str:
     return _SAFE_STATUS_MESSAGE.get(status, _GENERIC_SAFE_MESSAGE)
 
 
+# Provider picker tiles (display order + short note). The note is carried in
+# the button tooltip; the tile glyph + name come from the stylesheet.
+_PROVIDER_TILES: tuple[tuple[str, str, str], ...] = (
+    ("openai", "OpenAI", "Popular & easy · reads images"),
+    ("anthropic", "Anthropic", "Claude · reads images"),
+    ("gemini", "Gemini", "Google · reads images"),
+    ("groq", "Groq", "Fast & cheap · text only"),
+)
+
+
+def _render_provider_picker(settings) -> None:
+    """A 2×2 grid of clickable provider tiles that drives ``_FORM_PROVIDER``.
+
+    Replaces the old LLM-provider dropdown. Selecting a tile stores the chosen
+    provider id in session state (the same key the configure form reads) and
+    re-runs so the model dropdown reflects the new provider. The selected tile
+    is highlighted via the stylesheet using a state-tagged widget key.
+    """
+    default = settings.llm_provider if settings.llm_provider in PROVIDER_OPTIONS else "openai"
+    st.session_state.setdefault(_FORM_PROVIDER, default)
+    current = st.session_state.get(_FORM_PROVIDER, default)
+
+    theme.section_label("Choose a provider", "spark")
+    rows = (_PROVIDER_TILES[:2], _PROVIDER_TILES[2:])
+    for row in rows:
+        cols = st.columns(2)
+        for col, (pid, name, note) in zip(cols, row):
+            with col:
+                state = "sel" if pid == current else "off"
+                if st.button(
+                    name,
+                    key=f"prov_{pid}__{state}",
+                    help=note,
+                    use_container_width=True,
+                ):
+                    if pid != current:
+                        st.session_state[_FORM_PROVIDER] = pid
+                        # A provider switch re-locks the gate until the new
+                        # config is saved and the API check passes again.
+                        st.session_state["api_status"] = None
+                        st.session_state["api_ok"] = False
+                        st.rerun()
+
+
 # ---------------------------------------------------------------------------
 # Configure AI Service form
 # ---------------------------------------------------------------------------
@@ -310,8 +354,12 @@ def _render_config_form(settings) -> None:
 
     _seed_form_defaults(settings)
 
+    _provider_names = {pid: name for pid, name, _ in _PROVIDER_TILES}
+    _chosen = st.session_state.get(_FORM_PROVIDER, "openai")
     with st.container(border=True):
-        theme.section_label("Configure AI Service")
+        theme.section_label(
+            f"Configure {_provider_names.get(_chosen, 'AI Service')}", "lock"
+        )
         st.write(
             "Enter your AI service details and click Save Configuration. "
             "The app stores them in a local .env file for you — no manual "
@@ -326,12 +374,10 @@ def _render_config_form(settings) -> None:
             st.caption(f"Saved key for the current provider: {masked}")
 
         # --- Text / LLM settings ---------------------------------------
-        provider = st.selectbox(
-            "LLM Provider",
-            PROVIDER_OPTIONS,
-            key=_FORM_PROVIDER,
-            help="Which AI service to use for text reasoning.",
-        )
+        # The provider is chosen via the tile picker above (drives _FORM_PROVIDER).
+        provider = st.session_state.get(_FORM_PROVIDER, "openai")
+        if provider not in PROVIDER_OPTIONS:
+            provider = "openai"
         model = _render_model_dropdown(
             label="LLM Model",
             options=get_text_models(provider),
@@ -583,12 +629,14 @@ def render() -> None:
     settings = get_settings()
     debug = bool(getattr(settings, "show_debug_panel", False))
 
-    st.subheader("Setup")
-    st.write(
-        "Connect your AI service to get started. This stays on your machine — "
-        "you only need to do it once per session."
+    theme.screen_header(
+        "Step 01 · Setup",
+        "Connect your AI service",
+        "Pick a provider and paste your key. Everything runs on your machine — "
+        "you only need to do this once per session.",
     )
 
+    _render_provider_picker(settings)
     _render_config_form(settings)
     _render_api_check_card(settings, debug=debug)
 

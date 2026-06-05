@@ -237,11 +237,11 @@ def render() -> None:
     settings = get_settings()
     debug = bool(getattr(settings, "show_debug_panel", False))
 
-    st.subheader("Job Screenshot")
-    st.write(
-        "Upload a screenshot of the Upwork job post — or paste one you copied "
-        "to the clipboard. The tool reads the job details for you, then analyzes "
-        "the opportunity in one step. No manual entry needed."
+    theme.screen_header(
+        "Step 03 · Job Screenshot",
+        "Add the job post",
+        "Paste or drop a screenshot of the Upwork job. The app reads the details "
+        "for you, then analyzes the opportunity in one step — no manual typing.",
     )
 
     with st.container(border=True):

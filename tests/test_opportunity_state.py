@@ -434,9 +434,9 @@ def test_analysis_hides_fingerprint_when_debug_off(monkeypatch):
     assert fp not in joined
     assert "job_fingerprint" not in joined
     assert "evidence_id" not in joined.lower()
-    # Clean verdict still renders; the score card, LLM recommendation card,
-    # and fingerprint are all debug-only now.
-    assert "Verdict" in joined
-    assert "Proceed With Caution" in joined
+    # The screen builds normally (the verdict + score ring render in a separate
+    # iframe); the detailed score card, LLM recommendation card, and fingerprint
+    # all stay debug-only.
+    assert "Continue to Proposal" in joined
     assert "Fit score" not in joined
     assert "Recommendation" not in joined

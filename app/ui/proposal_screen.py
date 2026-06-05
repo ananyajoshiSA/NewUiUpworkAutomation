@@ -81,8 +81,20 @@ def _render_proposal(proposal_result: dict, show_debug: bool, *, settings) -> No
             _render_debug_panel(proposal_result, settings=settings)
         return
 
+    # Header row: a green "grounded" chip on the left, word count on the right —
+    # so the draft reads as a verified, ready-to-send document.
+    words = proposal_result.get("word_count") or len(proposal_text.split())
+    st.markdown(
+        '<div style="display:flex;align-items:center;justify-content:space-between;'
+        'gap:10px;flex-wrap:wrap;margin-bottom:12px">'
+        f'{theme.chip("Grounded in your evidence", "ok", icon_name="shield")}'
+        f'<span style="font-family:var(--font-mono);font-size:12px;color:var(--faint)">{words} words</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
     with st.container(border=True):
-        theme.section_label("Your proposal")
+        theme.section_label("upwork_proposal.txt", "doc")
         st.text_area(
             "Proposal",
             value=proposal_text,
@@ -168,8 +180,11 @@ def render() -> None:
     evidence_index = st.session_state.get("evidence_index") or []
     match_data = st.session_state.get("match_data")
 
-    st.subheader("Proposal")
-    st.write("Generate a grounded proposal built from your real evidence.")
+    theme.screen_header(
+        "Step 05 · Proposal",
+        "Your grounded draft",
+        "Built only from your real evidence — no invented claims. Edit, copy, and send.",
+    )
 
     do_not_proceed = recommendation.get("verdict") == "Do Not Proceed"
 

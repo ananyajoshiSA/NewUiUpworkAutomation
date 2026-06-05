@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app.config import APP_TITLE, APP_TAGLINE, get_settings
+from app.config import APP_TITLE, get_settings
 from app.ui import (
     setup_screen,
     dossier_screen,
@@ -160,37 +160,36 @@ def _step_status(step_key: str, current: str) -> str:
     return "available"
 
 
-# Quiet glyphs that read as a clean status, not technical noise.
-_STATUS_GLYPH = {
-    "completed": "✓",
-    "current": "●",
-    "available": "○",
-    "locked": "🔒",
-}
-
-
-def _header_chip() -> tuple[str, str]:
+def _header_chip() -> tuple[str, str, str]:
+    """Window-title-bar chip: (label, tone, icon) reflecting flow progress."""
     if st.session_state.get("verified_proposal"):
-        return "Proposal Ready", "ready"
+        return "Proposal ready", "ok", "check"
     if st.session_state.get("recommendation_result"):
-        return "Analysis Ready", "info"
+        return "Analysis ready", "accent", "target"
     if st.session_state.get("api_ok"):
-        return "API Ready", "ready"
-    return "API Missing", "missing"
+        return "API ready", "ok", "check"
+    return "Connect AI to start", "warn", "lock"
 
 
 def _render_sidebar(show_debug: bool) -> None:
-    theme.sidebar_title("Steps")
+    theme.sidebar_title("Workflow")
     current = st.session_state.current_step
 
     for index, (key, label) in enumerate(_visible_steps(show_debug), start=1):
         status = _step_status(key, current)
         unlocked = status != "locked"
-        glyph = _STATUS_GLYPH.get(status, "○")
-        btn_label = f"{glyph}  {index}. {label}"
+        if status == "completed":
+            glyph = "✓"
+        elif status == "locked":
+            glyph = "🔒"
+        else:
+            glyph = str(index)
+        btn_label = f"{glyph} {label}"
+        # The status is baked into the widget key so the stylesheet can paint
+        # the row per-state (st-key-nav_<step>__<status>). Gating is unchanged.
         clicked = st.button(
             btn_label,
-            key=f"nav_btn_{key}",
+            key=f"nav_{key}__{status}",
             type="primary" if status == "current" else "secondary",
             disabled=not unlocked,
             use_container_width=True,
@@ -200,8 +199,11 @@ def _render_sidebar(show_debug: bool) -> None:
             st.session_state.current_step = key
             st.rerun()
 
-    st.divider()
-    st.caption("✓ done · ● current · ○ available · 🔒 locked")
+    st.markdown(
+        f'<div class="ups-side-foot">{theme.icon("shield", size=16)}'
+        "<span>Runs locally. Your files stay on your machine.</span></div>",
+        unsafe_allow_html=True,
+    )
 
     # Developer-only API usage panel. Hidden unless SHOW_DEBUG_PANEL=true.
     api_usage_panel.render(key_suffix="sidebar")
@@ -210,7 +212,7 @@ def _render_sidebar(show_debug: bool) -> None:
 def main() -> None:
     st.set_page_config(
         page_title=APP_TITLE,
-        page_icon="🧭",
+        page_icon="⚡",
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -231,13 +233,8 @@ def main() -> None:
     if not _is_unlocked(st.session_state.current_step):
         st.session_state.current_step = "setup"
 
-    chip_label, chip_kind = _header_chip()
-    theme.render_app_header(
-        APP_TITLE,
-        APP_TAGLINE,
-        chip_label=chip_label,
-        chip_kind=chip_kind,
-    )
+    chip_label, chip_tone, chip_icon = _header_chip()
+    theme.render_title_bar(chip_label, chip_tone, chip_icon)
 
     with st.sidebar:
         _render_sidebar(show_debug)

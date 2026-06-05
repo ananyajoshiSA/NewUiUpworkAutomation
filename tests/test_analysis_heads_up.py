@@ -130,6 +130,14 @@ def _install_render(monkeypatch, fake):
     monkeypatch.setitem(sys.modules, "streamlit", fake)
     for mod in (analysis_screen, output_screen, theme):
         monkeypatch.setattr(mod, "st", fake, raising=True)
+    # The verdict hero renders through components.html; stub it so the test never
+    # invokes the real Streamlit component against the faked streamlit module.
+    class _FakeComponents:
+        @staticmethod
+        def html(doc, **kw):
+            fake._record("components.html", doc, **kw)
+
+    monkeypatch.setattr(analysis_screen, "components", _FakeComponents)
     monkeypatch.setattr(analysis_screen, "get_settings", lambda: _settings())
     monkeypatch.setattr(
         analysis_screen,
@@ -289,9 +297,10 @@ def test_heads_up_renders_short_bullets_and_no_raw_flags(monkeypatch):
 
     joined = "\n".join(fake.texts)
     assert "Heads up" in joined
-    assert "Some details weren't visible, so this is less certain:" in joined
-    for bullet in ("Budget / rate", "Experience level", "When it was posted"):
-        assert f"- {bullet}" in joined
+    assert "not visible in the screenshot" in joined
+    # The missing details are rendered as short warn chips (plain labels).
+    for label in ("Budget / rate", "Experience level", "When it was posted"):
+        assert label in joined
     # No raw flag tokens anywhere.
     for flag in analysis_screen._HEADS_UP_FIELDS:
         assert flag not in joined

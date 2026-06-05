@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Upwork Proposal Strategist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #06070a;
+    font-family: 'Geist', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  #root { min-height: 100vh; }
+  button { font-family: inherit; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: padding-box; border: 3px solid transparent; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* ── motion ── */
+  @keyframes ups-spin { to { transform: rotate(360deg); } }
+  @keyframes ups-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes ups-screen-in { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
+  @keyframes ups-breathe { 0%,100% { opacity: .85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+  @keyframes ups-scan-move { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+  @keyframes ups-caret-blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+  @keyframes ups-ring {
+    0% { box-shadow: 0 0 0 0 rgba(var(--g), .5); }
+    70% { box-shadow: 0 0 0 9px rgba(var(--g), 0); }
+    100% { box-shadow: 0 0 0 0 rgba(var(--g), 0); }
+  }
+
+  .ups-screen { animation: ups-screen-in .5s cubic-bezier(.2,.7,.3,1) both; }
+  .ups-rise { opacity: 0; animation: ups-rise .58s cubic-bezier(.2,.7,.3,1) forwards; }
+  .ups-screen .ups-rise:nth-of-type(1) { animation-delay: .05s; }
+  .ups-screen .ups-rise:nth-of-type(2) { animation-delay: .12s; }
+  .ups-screen .ups-rise:nth-of-type(3) { animation-delay: .19s; }
+  .ups-screen .ups-rise:nth-of-type(4) { animation-delay: .26s; }
+  .ups-screen .ups-rise:nth-of-type(5) { animation-delay: .33s; }
+  .ups-screen .ups-rise:nth-of-type(6) { animation-delay: .40s; }
+  .ups-screen .ups-rise:nth-of-type(7) { animation-delay: .47s; }
+  .ups-stagger { opacity: 0; animation: ups-rise .5s cubic-bezier(.2,.7,.3,1) both; }
+
+  /* reveal fallback: once a screen is mounted, a JS timer adds .ups-ready so
+     content is guaranteed visible even if the animation timeline is paused
+     (background tab / print / throttled iframe). Animations still play when
+     the timeline runs; this only ever forces the final, visible state. */
+  .ups-ready .ups-rise, .ups-ready .ups-stagger { opacity: 1 !important; transform: none !important; animation: none !important; }
+  .ups-ready.ups-screen { opacity: 1 !important; transform: none !important; }
+
+  .ups-scan {
+    background: linear-gradient(180deg, transparent, rgba(var(--accent-glow), .14) 45%, rgba(var(--accent-glow), .28) 50%, rgba(var(--accent-glow), .14) 55%, transparent);
+    height: 70%; animation: ups-scan-move 1.6s ease-in-out infinite;
+  }
+  .ups-caret { display: inline-block; width: 2px; height: 1.05em; background: var(--accent); margin-left: 1px; vertical-align: text-bottom; animation: ups-caret-blink 1s step-end infinite; }
+  .ups-pulse-ok { --g: var(--ok-glow); animation: ups-ring 2s ease-out infinite; }
+  .ups-pulse-warn { --g: var(--warn-glow); animation: ups-ring 2s ease-out infinite; }
+  .ups-pulse-bad { --g: var(--bad-glow); animation: ups-ring 2s ease-out infinite; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ups-screen, .ups-rise, .ups-stagger { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .ups-scan, .ups-pulse-ok, .ups-pulse-warn, .ups-pulse-bad, .ups-breathe { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="kit.jsx"></script>
+<script type="text/babel" src="screens-a.jsx"></script>
+<script type="text/babel" src="screens-b.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+</body>
+</html>

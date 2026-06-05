@@ -441,10 +441,11 @@ def render() -> None:
         if saved_path and not current_path:
             st.session_state["dossier_folder_path"] = saved_path
 
-    st.subheader("Dossier")
-    st.write(
-        "Point the tool at a local folder of your profile evidence — résumé, "
-        "case studies, portfolio, transcripts. Your files stay on your machine."
+    theme.screen_header(
+        "Step 02 · Dossier",
+        "Point to your work files",
+        "Résumé, case studies, portfolio, testimonials — your real evidence. "
+        "The app reads them locally to ground every proposal in fact.",
     )
 
     if debug:
