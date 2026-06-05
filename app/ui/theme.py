@@ -180,11 +180,6 @@ html, body, .stApp {{
   background: var(--surface-2); border-bottom: 1px solid var(--line);
   box-shadow: 0 1px 0 rgba(16,22,40,.02);
 }}
-.ups-traffic {{ display: flex; gap: 8px; }}
-.ups-traffic span {{ width: 12px; height: 12px; border-radius: 999px; }}
-.ups-title-center {{
-  flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
-}}
 .ups-title-glyph {{
   width: 18px; height: 18px; border-radius: 5px;
   background: linear-gradient(135deg, var(--accent-2), var(--accent));
@@ -235,6 +230,18 @@ html, body, .stApp {{
 [data-testid="stSidebar"] .stButton button:disabled {{
   color: var(--faint) !important; opacity: 1 !important; cursor: not-allowed;
 }}
+
+/* Streamlit centers a button's label wrapper; for the stepper rows and the
+   provider tiles we want the label flush-left, right after its icon/glyph. */
+[data-testid="stSidebar"] .stButton button > div,
+[data-testid="stSidebar"] .stButton button > div > span,
+[class*="st-key-prov_"] .stButton button > div,
+[class*="st-key-prov_"] .stButton button > div > span {{
+  justify-content: flex-start !important;
+  text-align: left !important;
+}}
+[data-testid="stSidebar"] .stButton button > div,
+[class*="st-key-prov_"] .stButton button > div {{ flex: 1 1 auto; width: 100%; }}
 
 /* ---- Buttons (main area) -------------------------------------------- */
 [data-testid="stMain"] .stButton button,
@@ -374,20 +381,13 @@ def inject_css() -> None:
 # ---------------------------------------------------------------------------
 
 def render_title_bar(chip_label: str, chip_tone: str, chip_icon: str) -> None:
-    """Render the fixed window title bar: traffic lights, app glyph + name, chip."""
+    """Render the fixed window title bar: app glyph + name (left), status chip (right)."""
     st.markdown(
         f"""
         <div class="ups-titlebar">
-          <div class="ups-traffic">
-            <span style="background:#ff5f57"></span>
-            <span style="background:#febc2e"></span>
-            <span style="background:#28c840"></span>
-          </div>
-          <div class="ups-title-center">
-            <span class="ups-title-glyph">{icon('bolt', size=11)}</span>
-            <span class="ups-title-name">Upwork Proposal Strategist</span>
-          </div>
-          <div>{chip(chip_label, chip_tone, icon_name=chip_icon)}</div>
+          <span class="ups-title-glyph">{icon('bolt', size=11)}</span>
+          <span class="ups-title-name">Upwork Proposal Strategist</span>
+          <div style="margin-left:auto">{chip(chip_label, chip_tone, icon_name=chip_icon)}</div>
         </div>
         """,
         unsafe_allow_html=True,
